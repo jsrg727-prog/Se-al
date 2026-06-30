@@ -119,6 +119,13 @@
   .exec-weblink{display:block;text-align:center;padding:8px;background:rgba(0,176,255,.08);
                border:1px solid rgba(0,176,255,.2);border-radius:3px;color:var(--blue);
                font-size:10px;letter-spacing:2px;text-decoration:none;margin-top:6px;}
+  .sett-in{background:var(--bg);border:1px solid var(--border);color:var(--text);
+           font-family:'Share Tech Mono',monospace;font-size:11px;padding:3px 5px;
+           border-radius:2px;width:54px;text-align:right;}
+  .sett-in:focus{outline:none;border-color:var(--gold);}
+  .sett-lbl{font-size:9px;color:var(--dim);letter-spacing:1px;display:flex;justify-content:space-between;align-items:center;gap:6px;}
+  .sett-group{background:var(--bg);border:1px solid var(--border);border-radius:3px;padding:10px;}
+  .sett-group-title{font-size:9px;color:var(--gold);letter-spacing:2px;margin-bottom:8px;}
 </style>
 </head>
 <body>
@@ -153,6 +160,40 @@
     <button class="btn"    id="bPau" onclick="togPause()">⏸ Pausar</button>
     <button class="btn red" onclick="clrLog()">✕ Limpiar</button>
     <span class="upd" id="upd">—</span>
+  </div>
+
+  <!-- PARÁMETROS -->
+  <div class="stitle" style="cursor:pointer" onclick="toggleSett()">⚙ Parámetros <span id="settArrow" style="font-size:9px;color:var(--dim);">▶ EXPANDIR</span></div>
+  <div id="settPanel" style="display:none;background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:13px;margin-bottom:18px;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px;margin-bottom:12px;">
+      <div class="sett-group">
+        <div class="sett-group-title">STOCH RSI</div>
+        <div style="display:flex;flex-direction:column;gap:7px;">
+          <label class="sett-lbl">Período RSI <input class="sett-in" id="sKLen" type="number" value="16" min="2" max="100"></label>
+          <label class="sett-lbl">Período Stoch <input class="sett-in" id="sDLen" type="number" value="16" min="2" max="100"></label>
+          <label class="sett-lbl">Smooth K <input class="sett-in" id="sSmK" type="number" value="3" min="1" max="20"></label>
+          <label class="sett-lbl">Smooth D <input class="sett-in" id="sSmD" type="number" value="3" min="1" max="20"></label>
+        </div>
+      </div>
+      <div class="sett-group">
+        <div class="sett-group-title">MACD</div>
+        <div style="display:flex;flex-direction:column;gap:7px;">
+          <label class="sett-lbl">EMA Rápida <input class="sett-in" id="sMFast" type="number" value="3" min="2" max="50"></label>
+          <label class="sett-lbl">EMA Lenta <input class="sett-in" id="sMSlow" type="number" value="10" min="2" max="200"></label>
+          <label class="sett-lbl">Señal <input class="sett-in" id="sMSig" type="number" value="16" min="2" max="50"></label>
+        </div>
+      </div>
+      <div class="sett-group">
+        <div class="sett-group-title">NIVELES</div>
+        <div style="display:flex;flex-direction:column;gap:7px;">
+          <label class="sett-lbl">Sobrecompra <input class="sett-in" id="sOB" type="number" value="80" min="50" max="99"></label>
+          <label class="sett-lbl">Sobreventa <input class="sett-in" id="sOS" type="number" value="20" min="1" max="50"></label>
+          <label class="sett-lbl">Intervalo (s) <input class="sett-in" id="sInt" type="number" value="15" min="5" max="300"></label>
+        </div>
+      </div>
+    </div>
+    <button onclick="applySett()" style="font-family:'Rajdhani',sans-serif;font-size:11px;letter-spacing:2px;padding:7px 18px;border-radius:2px;border:1px solid var(--gold);background:rgba(212,168,67,.1);color:var(--gold);cursor:pointer;">✓ APLICAR</button>
+    <span id="settMsg" style="font-size:9px;color:var(--dim);margin-left:10px;letter-spacing:1px;"></span>
   </div>
 
   <!-- PANEL EJECUCIÓN RÁPIDA -->
@@ -344,64 +385,9 @@
 <script>
 // CONFIG
 const TD_KEY = 'c36c57a416a74f45923c1f1e75266e1b';
-const STOCH  = {kLen:16,dLen:16,smK:3,smD:3};
-const MACD_C = {fast:3,slow:10,sig:16};
-const OB=80, OS=20;
-
-// ─── PANEL EJECUCIÓN RÁPIDA ───────────────────────────────────────
-let execLot = 0.01;
-let lastAsk = 0, lastBid = 0;
-
-function setLot(lot, btn){
-  execLot = lot;
-  document.querySelectorAll('.lot-btn').forEach(b=>b.classList.remove('active'));
-  btn.classList.add('active');
-}
-
-function updExecPrice(price){
-  const spread = curSym==='XAUUSD'?0.30:curSym==='BTCUSDT'?5.0:0.50;
-  lastAsk = price + spread/2;
-  lastBid = price - spread/2;
-  const fmt = p => curSym==='XAUUSD'?p.toFixed(2):curSym==='BTCUSDT'?p.toFixed(1):p.toFixed(4);
-  document.getElementById('execPrice').textContent  = fmt(price);
-  document.getElementById('execAsk').textContent    = 'ASK '+fmt(lastAsk);
-  document.getElementById('execBid').textContent    = 'BID '+fmt(lastBid);
-  document.getElementById('execSpread').textContent = 'SPR '+spread.toFixed(2);
-  document.getElementById('execBuyP').textContent   = fmt(lastAsk);
-  document.getElementById('execSellP').textContent  = fmt(lastBid);
-}
-
-function updExecSig(sig){
-  const txt = document.getElementById('execSigTxt');
-  const sub = document.getElementById('execSigSub');
-  if(!sig){ txt.textContent='— MONITOREANDO —';txt.style.color='var(--dim)';
-            sub.textContent='Esperando cruce Stoch RSI en 5M'; return; }
-  if(sig.tipo==='entry'){
-    const bull=sig.dir==='bull';
-    txt.textContent=(bull?'▲ SEÑAL COMPRA — ':'▼ SEÑAL VENTA — ')+sig.tf.toUpperCase();
-    txt.style.color=bull?'var(--green)':'var(--red)';
-    sub.textContent=sig.msg+' · '+new Date().toTimeString().slice(0,5);
-  } else if(sig.tipo==='exit'){
-    txt.textContent='↕ SEÑAL CIERRE — '+sig.tf.toUpperCase();
-    txt.style.color='var(--gold)'; sub.textContent=sig.msg;
-  } else if(sig.tipo==='div'){
-    txt.textContent='⚠ DIVERGENCIA — SIN ENTRADA';
-    txt.style.color='var(--gold)'; sub.textContent=sig.msg;
-  }
-}
-
-function openExness(action){
-  const sym = curSym==='XAUUSD'?'XAUUSDm':curSym==='BTCUSDT'?'BTCUSDm':'ETHUSDm';
-  window.open('https://my.exness.com/webtrading/','_blank');
-  const msg = action==='buy'  ? `▲ COMPRA ${sym} | ${execLot} lotes | ASK ${lastAsk.toFixed(2)}`
-            : action==='sell' ? `▼ VENTA ${sym} | ${execLot} lotes | BID ${lastBid.toFixed(2)}`
-            : `✕ CERRAR: ve a pestaña Trading → selecciona posición → Cerrar`;
-  const fl=document.getElementById('flash');
-  fl.className='flash '+(action==='buy'?'bf':action==='sell'?'rf':'');
-  setTimeout(()=>fl.className='flash',600);
-  if(Notification.permission==='granted')
-    new Notification('Exness WebTrading',{body:msg,silent:true});
-}
+let STOCH  = {kLen:16,dLen:16,smK:3,smD:3};
+let MACD_C = {fast:3,slow:10,sig:16};
+let OB=80, OS=20;
 
 // ─── CONFIGURACIÓN PUENTE MT5 ─────────────────────────────────────
 // 1. Ve a https://jsonbin.io → crea cuenta gratis → crea un BIN
@@ -439,7 +425,7 @@ const cvdState = {};
 // ─── PANEL EJECUCIÓN RÁPIDA ───────────────────────────────────────
 let execLot = 0.01;
 let lastAsk = 0, lastBid = 0;
-let lastExecSig = null; // última señal activa para mostrar
+let lastExecSig = null;
 
 function setLot(lot, btn){
   execLot = lot;
@@ -448,21 +434,19 @@ function setLot(lot, btn){
 }
 
 function updExecPrice(price){
-  // Simular spread típico de XAUUSDm en Exness (~0.3 pips = 0.30 USD)
-  const spread = curSym === 'XAUUSD' ? 0.30 : curSym === 'BTCUSDT' ? 5.0 : 0.50;
+  const spread = curSym==='XAUUSD'?0.30:curSym==='BTCUSDT'?5.0:0.50;
   lastAsk = price + spread/2;
   lastBid = price - spread/2;
   const fmt = p => curSym==='XAUUSD'?p.toFixed(2):curSym==='BTCUSDT'?p.toFixed(1):p.toFixed(4);
-  document.getElementById('execPrice').textContent = fmt(price);
-  document.getElementById('execAsk').textContent   = 'ASK '+fmt(lastAsk);
-  document.getElementById('execBid').textContent   = 'BID '+fmt(lastBid);
+  document.getElementById('execPrice').textContent  = fmt(price);
+  document.getElementById('execAsk').textContent    = 'ASK '+fmt(lastAsk);
+  document.getElementById('execBid').textContent    = 'BID '+fmt(lastBid);
   document.getElementById('execSpread').textContent = 'SPR '+spread.toFixed(2);
   document.getElementById('execBuyP').textContent   = fmt(lastAsk);
   document.getElementById('execSellP').textContent  = fmt(lastBid);
 }
 
 function updExecSig(sig){
-  // Actualizar panel de señal activa
   const txt = document.getElementById('execSigTxt');
   const sub = document.getElementById('execSigSub');
   if(!sig){
@@ -474,44 +458,36 @@ function updExecSig(sig){
   lastExecSig = sig;
   if(sig.tipo === 'entry'){
     const bull = sig.dir === 'bull';
-    txt.textContent  = bull ? '▲ SEÑAL COMPRA — '+sig.tf.toUpperCase() : '▼ SEÑAL VENTA — '+sig.tf.toUpperCase();
-    txt.style.color  = bull ? 'var(--green)' : 'var(--red)';
-    sub.textContent  = sig.msg + ' · ' + new Date().toTimeString().slice(0,5);
+    txt.textContent = bull ? '▲ SEÑAL COMPRA — '+sig.tf.toUpperCase() : '▼ SEÑAL VENTA — '+sig.tf.toUpperCase();
+    txt.style.color = bull ? 'var(--green)' : 'var(--red)';
+    sub.textContent = sig.msg + ' · ' + new Date().toTimeString().slice(0,5);
   } else if(sig.tipo === 'exit'){
-    txt.textContent  = '↕ SEÑAL CIERRE — '+sig.tf.toUpperCase();
-    txt.style.color  = 'var(--gold)';
-    sub.textContent  = sig.msg + ' · ' + new Date().toTimeString().slice(0,5);
+    txt.textContent = '↕ SEÑAL CIERRE — '+sig.tf.toUpperCase();
+    txt.style.color = 'var(--gold)';
+    sub.textContent = sig.msg + ' · ' + new Date().toTimeString().slice(0,5);
   } else if(sig.tipo === 'div'){
-    txt.textContent  = '⚠ DIVERGENCIA — SIN ENTRADA';
-    txt.style.color  = 'var(--gold)';
-    sub.textContent  = sig.msg;
+    txt.textContent = '⚠ DIVERGENCIA — SIN ENTRADA';
+    txt.style.color = 'var(--gold)';
+    sub.textContent = sig.msg;
   }
 }
 
 function openExness(action){
-  // Abre WebTrading de Exness — el usuario ejecuta manualmente
   const url = 'https://my.exness.com/webtrading/';
   window.open(url, '_blank');
-  // Mostrar instrucción según acción
   const instrucciones = {
     buy:   `▲ ABRIR COMPRA\nSímbolo: ${curSym==='XAUUSD'?'XAUUSDm':curSym==='BTCUSDT'?'BTCUSDm':'ETHUSDm'}\nLotes: ${execLot}\nPrecio ASK: ${lastAsk.toFixed(2)}`,
     sell:  `▼ ABRIR VENTA\nSímbolo: ${curSym==='XAUUSD'?'XAUUSDm':curSym==='BTCUSDT'?'BTCUSDm':'ETHUSDm'}\nLotes: ${execLot}\nPrecio BID: ${lastBid.toFixed(2)}`,
     close: `✕ CERRAR POSICIÓN\nVe a la pestaña "Trading"\nSelecciona la posición y presiona Cerrar`
   };
-  // Flash visual
   const fl = document.getElementById('flash');
   fl.className = 'flash '+(action==='buy'?'bf':action==='sell'?'rf':'');
   setTimeout(()=>fl.className='flash', 600);
-  // Notificación con instrucción
   if(Notification.permission==='granted'){
-    new Notification('Exness WebTrading abierto', {
-      body: instrucciones[action], silent: true
-    });
+    new Notification('Exness WebTrading abierto', { body: instrucciones[action], silent: true });
   }
 }
 
-// Hook en addAlert para actualizar el panel de ejecución
-const _origAddAlert = addAlert;
 async function pushSignals(){
   if(!BRIDGE_ON) return;
   const payload = {
@@ -1008,11 +984,37 @@ function clrLog(){
   alertCnt=0; $s('cAlt','0 ALERTAS');
 }
 
+// SETTINGS
+function toggleSett(){
+  const p=document.getElementById('settPanel');
+  const a=document.getElementById('settArrow');
+  const open=p.style.display!=='none';
+  p.style.display=open?'none':'block';
+  a.textContent=open?'▶ EXPANDIR':'▼ CERRAR';
+}
+function applySett(){
+  const v=(id,def,mn,mx)=>{const n=parseInt(document.getElementById(id).value);return isNaN(n)?def:Math.max(mn,Math.min(mx,n));};
+  STOCH.kLen=v('sKLen',16,2,100); STOCH.dLen=v('sDLen',16,2,100);
+  STOCH.smK =v('sSmK', 3,1,20);  STOCH.smD =v('sSmD', 3,1,20);
+  MACD_C.fast=v('sMFast',3,2,50); MACD_C.slow=v('sMSlow',10,2,200); MACD_C.sig=v('sMSig',16,2,50);
+  OB=v('sOB',80,50,99); OS=v('sOS',20,1,50);
+  const intSec=v('sInt',15,5,300);
+  clearInterval(updateInterval); updateInterval=setInterval(update,intSec*1000);
+  Object.keys(fired).forEach(k=>delete fired[k]);
+  ['5m','15m','1h','1d'].forEach(k=>positions[k]=null);
+  last5mCruce=null; last5mCt=null;
+  const m=document.getElementById('settMsg');
+  m.textContent='✓ Aplicado — '+new Date().toTimeString().slice(0,5);
+  m.style.color='var(--green)';
+  setTimeout(()=>m.textContent='',3000);
+  update();
+}
+
 // INIT
 document.addEventListener('click',initAC,{once:true});
 if('Notification'in window&&Notification.permission==='default')Notification.requestPermission();
 update();
-setInterval(update,15000);
+let updateInterval=setInterval(update,15000);
 </script>
 </body>
 </html>
